@@ -46,7 +46,22 @@ function mergeStatic(g){
 function tree(g,x,z,scale=1){const bark=mat(0x78634c),fol=mat(0x64855d),hi=mat(0x83a474);cyl(g,x,1.1*scale,z,.13*scale,.18*scale,2.2*scale,bark);ball(g,x,2.7*scale,z,1.16*scale,1.55*scale,1.10*scale,fol);ball(g,x-.61*scale,2.48*scale,z+.16*scale,.76*scale,.98*scale,.73*scale,hi);}
 function lamp(g,x,z){let m=mat(0x384342),l=mat(0xfff0cc,.58,{emissive:0xffd6a3,emissiveIntensity:.5});cyl(g,x,1.7,z,.055,.086,3.4,m);box(g,x,3.38,z,.42,.085,.30,l);box(g,x,.08,z,.31,.16,.31,m);}
 function bench(g,x,z,rot=0){let b=new T.Group();g.add(b);b.position.set(x,0,z);b.rotation.y=rot;let w=mat(0xa17e58),m=mat(0x343b38);box(b,0,.48,0,1.7,.11,.46,w);box(b,0,.80,-.23,1.7,.25,.09,w);for(let s of [-1,1])box(b,s*.61,.25,0,.09,.5,.38,m);}
-function portal(g,id,x,z,text,meta={}){const group=new T.Group();group.position.set(x,0,z);g.add(group);let m=mat(0x9f7f60),light=mat(0xe5c6a0,.75,{emissive:0xd29b68,emissiveIntensity:.17});box(group,0,1.18,0,2.3,2.6,.13,m);box(group,0,1.10,.11,1.65,2.12,.06,mat(0x36505b,.38));box(group,0,2.5,.10,2.65,.25,.24,light);label(group,text,0,2.73,.25,.50,'#38504a');const mark=new T.Mesh(new T.RingGeometry(.66,.81,48),new T.MeshBasicMaterial({color:0xffcb8e,side:T.DoubleSide,transparent:true,opacity:.9}));mark.rotation.x=-Math.PI/2;mark.position.set(0,.055,1.3);group.add(mark);return {id,x,z:z+1.3,title:text,kind:'portal',...meta};}
+function portal(g,id,x,z,text,meta={}){
+ const group=new T.Group();group.position.set(x,0,z);g.add(group);
+ const style={cinema:[0x263b52,0x00bcd4,7.5],hotel:[0xc4aa84,0xffb972,12.7],mall:[0x48576d,0xeec16d,9.2],cafe:[0x705849,0xffce8d,5.4],home:[0xa8a39d,0xf6a6b6,8.2],campus:[0x9e9880,0x95d6c2,8.5]}[id]||[0x7a8e91,0x9bdfdf,6];
+ const [bodyColor,accent,h]=style;
+ const body=mat(bodyColor,.54),glass=mat(0x385566,.18,{metalness:.48}),frame=mat(0x222e37,.65),glow=mat(accent,.38,{emissive:accent,emissiveIntensity:.85});
+ box(group,0,h/2,-4.8,9.5,h,9.6,body);
+ box(group,0,h+.12,-4.8,9.9,.25,10,frame);
+ for(let y=3.3;y<h-.5;y+=2.2){for(let x=-3.55;x<=3.6;x+=2.35){box(group,x,y,.06,1.58,1.46,.10,glass);box(group,x,y+.72,.13,1.75,.08,.12,glow,false);}}
+ for(let side of [-1,1])for(let y=3.3;y<h-.5;y+=2.2)for(let zz=-2;zz>=-8;zz-=2.8)box(group,side*4.82,y,zz,.12,1.45,1.75,glass);
+ box(group,0,1.22,.13,2.65,2.45,.23,frame);box(group,0,1.16,.29,2.15,2.20,.10,glass);box(group,0,1.17,.35,.08,2.2,.12,glow);
+ box(group,0,2.74,.72,5.45,.25,1.45,frame);box(group,0,2.61,1.12,4.9,.07,.12,glow,false);
+ label(group,text,0,3.1,.45,.76,'#233747');
+ box(group,0,.08,.9,4.2,.16,2.0,mat(0xc3beb0));
+ const mark=new T.Mesh(new T.RingGeometry(.66,.81,48),new T.MeshBasicMaterial({color:accent,side:T.DoubleSide,transparent:true,opacity:.95}));mark.rotation.x=-Math.PI/2;mark.position.set(0,.06,2.7);group.add(mark);
+ return {id,x,z:z+2.7,title:text,kind:'portal',...meta};
+}
 export const places=[
  {id:'westlake',title:'西湖湖滨',sub:'上城区 · 湖滨生活区',lat:30.2537,lon:120.1612},
  {id:'jiliang',title:'中国计量大学周边',sub:'钱塘区 · 校园生活区',lat:30.3205,lon:120.3535},
@@ -82,13 +97,17 @@ export async function exterior(id){
   // Find walkable positions on a road next to the spawn; interactive venue shells are fictional.
   let candidates=valid.filter(v=>Math.hypot(v[0]-spawn.x,v[1]-spawn.z)>5&&Math.hypot(v[0]-spawn.x,v[1]-spawn.z)<95);
   for(const [i,[id2,title]] of [['cinema','湖畔影院'],['hotel','栖湖酒店'],['mall','晚风商场'],['cafe','晚风咖啡馆'],['home','我们的公寓'],['campus','校园图书馆']].entries()){
-   let p=candidates.find(v=>Math.hypot(v[0]-spawn.x,v[1]-spawn.z)>8+i*9&&actions.every(a=>Math.hypot(v[0]-a.x,v[1]-a.z)>9))||[spawn.x+5+i*6,spawn.z+14];atHeight(group,sample,p[0],p[1],g=>actions.push(portal(g,id2,p[0],p[1],title,{virtual:true})));
+   let site=null;
+   const clear=(x,z)=>!colliders.some(c=>c.poly?polygonContains({x,z},c.poly):Math.abs(x-c.x)<c.w/2+.3&&Math.abs(z-c.z)<c.d/2+.3);
+   for(let v of candidates){if(Math.hypot(v[0]-spawn.x,v[1]-spawn.z)<8+i*3)continue;for(let offset of [0,8,-8,16,-16]){let x=v[0]+offset,z=v[1]-7;let ok=true;for(let dx=-5;dx<=5;dx+=2.5)for(let dz=-10;dz<=3;dz+=2.5)if(!clear(x+dx,z+dz))ok=false;if(ok&&actions.every(a=>Math.hypot(x-a.x,z-a.z)>17)){site=[x,z];break;}}if(site)break;}
+   if(!site)continue;
+   const [x,z]=site;atHeight(group,sample,x,z,g=>actions.push(portal(g,id2,x,z,title,{virtual:true})));colliders.push({x,z:z-4.8,w:9.5,d:9.6});
   }
   // street planting within a small walkable downtown area only.
-  let i=0;for(let r of roads){for(let pt of r.points){if(Math.hypot(pt[0]-spawn.x,pt[1]-spawn.z)>110||Math.hypot(pt[0]-spawn.x,pt[1]-spawn.z)<14)continue;if(++i%4===0&&!colliders.some(c=>polygonContains({x:pt[0]+3,z:pt[1]+3},c.poly))){atHeight(group,sample,pt[0]+3,pt[1]+3,g=>tree(g,pt[0]+3,pt[1]+3,.85));if(i%8===0)atHeight(group,sample,pt[0]+2.2,pt[1]+2.2,g=>lamp(g,pt[0]+2.2,pt[1]+2.2));}}}
+  let i=0;for(let r of roads){for(let pt of r.points){if(Math.hypot(pt[0]-spawn.x,pt[1]-spawn.z)>110||Math.hypot(pt[0]-spawn.x,pt[1]-spawn.z)<14)continue;if(++i%4===0&&!colliders.some(c=>c.poly&&polygonContains({x:pt[0]+3,z:pt[1]+3},c.poly))){atHeight(group,sample,pt[0]+3,pt[1]+3,g=>tree(g,pt[0]+3,pt[1]+3,.85));if(i%8===0)atHeight(group,sample,pt[0]+2.2,pt[1]+2.2,g=>lamp(g,pt[0]+2.2,pt[1]+2.2));}}}
   if(id==='westlake'){actions.push({id:'lakeMemory',kind:'photo',title:'湖边合影，记录美好时光',x:spawn.x+3,z:spawn.z+4});
-   for(let k=-2;k<=2;k++)if(k!==0){let x=spawn.x+2,z=spawn.z+k*7;if(!colliders.some(c=>polygonContains({x,z},c.poly))){atHeight(group,sample,x,z,g=>{bench(g,x,z,Math.PI/2);lamp(g,x+1.2,z);});}}
-  } if(id==='westlake')for(let k=-4;k<=4;k++){if(Math.abs(k)<2)continue;let z=spawn.z+k*10,x=spawn.x+3;if(!colliders.some(c=>polygonContains({x,z},c.poly))){atHeight(group,sample,x,z,g=>tree(g,x,z,.9));if(k%2===0)atHeight(group,sample,x+1.5,z+.5,g=>bench(g,x+1.5,z+.5,Math.PI/2));}}
+   for(let k=-2;k<=2;k++)if(k!==0){let x=spawn.x+2,z=spawn.z+k*7;if(!colliders.some(c=>c.poly&&polygonContains({x,z},c.poly))){atHeight(group,sample,x,z,g=>{bench(g,x,z,Math.PI/2);lamp(g,x+1.2,z);});}}
+  } if(id==='westlake')for(let k=-4;k<=4;k++){if(Math.abs(k)<2)continue;let z=spawn.z+k*10,x=spawn.x+3;if(!colliders.some(c=>c.poly&&polygonContains({x,z},c.poly))){atHeight(group,sample,x,z,g=>tree(g,x,z,.9));if(k%2===0)atHeight(group,sample,x+1.5,z+.5,g=>bench(g,x+1.5,z+.5,Math.PI/2));}}
 
  }else{
   // Walkable concept block, explicitly marked illustrative until the region's OSM file arrives.
@@ -100,7 +119,7 @@ export async function exterior(id){
   for(let z=-85;z<=85;z+=10){plane(group,14,.037,z,.14,4,mat(0xe1d8ba));}
   for(const [i,[key,name]] of [['cinema','湖畔影院'],['hotel','栖湖酒店'],['mall','晚风商场'],['cafe','晚风咖啡馆'],['home','我们的公寓'],['campus','校园图书馆']].entries()){
    let z=-18+i*18;let sign=portal(group,key,25,z,name,{virtual:true});actions.push(sign);
-   box(group,32,2.4,z,8,4.8,10,mat(0xb9b4a5));label(group,name,29,4.5,z+5.05,1.0);
+   colliders.push({x:25,z:z-4.8,w:9.5,d:9.6});
   }
   spawn={x:9,z:7};
   actions.push({id:'lake',kind:'event',title:'西湖散步',x:-2,z:6});
